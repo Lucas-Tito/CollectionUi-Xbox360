@@ -306,12 +306,13 @@ Dash Launch uses. **Implemented but not yet tested on hardware.**
 | screen | A | B | X | Y | Start | Back | LB / RB |
 |---|---|---|---|---|---|---|---|
 | Collections | open | | new collection | | options (rename, choose sources, delete) | export | switch tab |
-| Unsorted tab (games in no collection) | play | back to All | add to collections | details | | | switch tab |
+| Unsorted (games in no collection) and All games | play | back to Collections | manage collections | details | | | switch tab |
 | Games in a collection | play | back | add games | details | options (remove from collection) | | jump by letter |
 | Picking games / collections | select | cancel | | | done | | |
 
-The tabs are "Unsorted" (shown only while some game is in no collection), "All", and each FreeStyle
-category that has items. Holding down on a game grid also jumps by letter. The D-pad and left stick
+The tabs are "Unsorted" (shown only while some game is in no collection), "All games" (the whole
+library), "Collections" (where the app opens), and each FreeStyle category that has items. Manage
+collections opens with the game's collections marked; Start saves additions and removals. Holding down on a game grid also jumps by letter. The D-pad and left stick
 navigate, with key repeat, and all four controllers are read. Lists sort alphabetically, ignoring a
 leading article (`the a an o os as um uma`).
 

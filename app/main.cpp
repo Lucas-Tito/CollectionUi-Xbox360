@@ -121,8 +121,10 @@ namespace
     // TELA_SOLTOS e a grade de capas dos jogos que nao estao em colecao nenhuma --
     // uma TELA, mas alcancada por uma ABA, a primeira da barra. TELA_ARQUIVAR e a
     // escolha de colecoes para um jogo, com o vocabulario da tela de origens.
+    // TELA_TODOS e a biblioteca inteira, alcancada pela aba "All games": a grade de
+    // uma colecao com todos os jogos, onde o X gerencia as colecoes do jogo em foco.
     enum Tela { TELA_COLECOES, TELA_JOGOS, TELA_ADICIONAR, TELA_ORIGENS,
-                TELA_SOLTOS, TELA_ARQUIVAR };
+                TELA_SOLTOS, TELA_ARQUIVAR, TELA_TODOS };
 
     std::string                   g_caminhoBanco;
     std::vector<biblioteca::Jogo> g_jogos;
@@ -157,6 +159,10 @@ namespace
     // FreeStyle sao 0..6 e esta nao concorre com numero nenhum deles.
     const int ABA_SOLTOS = -1;
 
+    // "All games": a biblioteca inteira, entre o Unsorted e o Collections. Existe
+    // sempre. Tambem nao e categoria: na grade dela a aba nao filtra nada.
+    const int ABA_JOGOS = -2;
+
     bool g_temSoltos = false;        // ha o que arquivar? decide se a aba existe
 
     // TitleIds citados por alguma colecao DE JOGOS, ordenado, refeito uma vez por
@@ -169,6 +175,7 @@ namespace
     // motivo do escolhedor de jogos: sem ele o B nao teria o que desfazer.
     const biblioteca::Jogo *g_arquivando = NULL;
     std::vector<int>        g_escolhidas;
+    Tela                    g_telaDoArquivar = TELA_SOLTOS;   // para onde voltar
 
     // De qual menu se trata. Despachar pelo g_tela dava errado: ☰ na tela de jogos
     // abria o menu do jogo, mas EscolherNoMenu lia g_tela de novo -- e se a ação
@@ -334,8 +341,9 @@ namespace
         case biblioteca::ABA_EMULADOR: return L"Emulators";
         case biblioteca::ABA_OUTROS:   return L"Other";
         case ABA_SOLTOS:               return L"Unsorted";
+        case ABA_JOGOS:                return L"All games";
         }
-        return L"All";
+        return L"Collections";
     }
 
     // ONDE A ABA VALE, num lugar so. Escolhendo origens ela NAO vale: ali se escolhe
@@ -354,7 +362,7 @@ namespace
         if (g_tela == TELA_ORIGENS || g_tela == TELA_ARQUIVAR) return biblioteca::ABA_AUTOMATICA;
         // Na tela dos soltos a pergunta e sobre a biblioteca inteira, nao sobre uma
         // categoria: o universo ali e "tudo o que nao esta em colecao".
-        if (g_aba == ABA_SOLTOS) return biblioteca::ABA_AUTOMATICA;
+        if (g_aba == ABA_SOLTOS || g_aba == ABA_JOGOS) return biblioteca::ABA_AUTOMATICA;
         return g_aba;
     }
 
@@ -425,6 +433,9 @@ namespace
 
         if (g_abas.size() < 2) g_abas.clear();
         g_abas.insert(g_abas.begin(), biblioteca::ABA_AUTOMATICA);
+        // O All games fica à esquerda do Collections e existe sempre: com ele a barra
+        // tem pelo menos duas abas, mesmo num console de uma categoria só.
+        g_abas.insert(g_abas.begin(), ABA_JOGOS);
 
         // O Soltos existe enquanto houver o que arquivar, e some sozinho quando o
         // ultimo for arquivado. Mesma forma da regra das categorias: aba que existe
@@ -459,8 +470,9 @@ namespace
                 if (!EmAlgumaColecao(g_jogos[i].titleId))
                     saida.push_back(&g_jogos[i]);
         }
-        else if (g_tela == TELA_ADICIONAR)
+        else if (g_tela == TELA_ADICIONAR || g_tela == TELA_TODOS)
         {
+            // No All games a lista e a biblioteca inteira, por definicao.
             // Ao ADICIONAR a aba nao filtra: marcar so o que a aba corrente mostra e
             // marcar as cegas -- o jogo entraria na coleção e sumiria da tela ao
             // voltar para Todos. O escolhedor mostra a biblioteca inteira.
@@ -1759,11 +1771,14 @@ namespace
         else GradeJogos();
     }
 
+    // As telas que a barra de hubs alcança; entre elas a troca desliza, sem esmaecer.
+    bool TelaDeHub(int t) { return t == TELA_COLECOES || t == TELA_SOLTOS || t == TELA_TODOS; }
+
     // A grade da tela e, durante a troca de aba, a anterior um passo de página atrás.
     void Grades()
     {
         g_dx = 0;
-        if (!g_hubVivo || (g_tela != TELA_COLECOES && g_tela != TELA_SOLTOS)) { GradeDaTela(); return; }
+        if (!g_hubVivo || !TelaDeHub(g_tela)) { GradeDaTela(); return; }
         const float t = (float)(GetTickCount() - g_hubT0);
         if (t >= DUR_HUB) { g_hubVivo = false; GradeDaTela(); return; }
         const float dx = g_hubDir * 1280.0f * (1.0f - Desacelera(t, DUR_HUB));
@@ -1794,7 +1809,7 @@ namespace
             // Interseção aceita junção como origem, junção não aceita: a frase diz o
             // que FALTA, e não a mesma coisa para os dois.
             const WCHAR *vazia = L"No collections yet";
-            if (arquivando) vazia = L"No collections to add it to";
+            if (arquivando) vazia = L"No collections to put it in";
             else if (g_tela == TELA_ORIGENS && g_editandoComposta != NULL)
                 vazia = (g_editandoComposta->tipo == colecoes::TIPO_UNIAO)
                       ? L"No game collections to combine" : L"No collections to intersect";
@@ -1826,7 +1841,7 @@ namespace
             Cortar(nome, 400.0f, 0.8f, curto, LIN_CAP);
             const int q = (int)g_escolhidas.size();
             swprintf_s(texto, 256, L"%s · %d %s", curto, q, (q == 1) ? L"collection" : L"collections");
-            TituloDaTela(L"add to collections", texto);
+            TituloDaTela(L"manage collections", texto);
             Rodape(GLYPH_A_BUTTON L" Select     " GLYPH_B_BUTTON L" Cancel     " GLYPH_START_BUTTON L" Done");
         }
         else
@@ -1854,6 +1869,8 @@ namespace
         std::vector<const biblioteca::Jogo *> L = ListaAtual();
         const bool adicionando = (g_tela == TELA_ADICIONAR);
         const bool soltos = (g_tela == TELA_SOLTOS);
+        const bool todos = (g_tela == TELA_TODOS);
+        const bool hub = soltos || todos;          // telas da barra: hubs no alto, B volta
         const int total = (int)L.size();
         WCHAR texto[256], titulo[256];
 
@@ -1868,16 +1885,16 @@ namespace
                 else if (g_atual->tipo == colecoes::TIPO_UNIAO)      vazia = L"No games in the chosen collections";
             }
             WCHAR porCausaDaAba[128];
-            if (!adicionando && !soltos && g_aba != biblioteca::ABA_AUTOMATICA)
+            if (!adicionando && !hub && g_aba != biblioteca::ABA_AUTOMATICA)
             {
                 swprintf_s(porCausaDaAba, 128, L"No %s games in this collection", NomeDaAba(g_aba));
                 vazia = porCausaDaAba;
             }
             if (soltos) vazia = L"No games outside your collections";
             g_fonte.Begin();
-            if (soltos) Hubs();
-            Texto(640.0f, 320.0f, M_TEXTO, 1.3f, adicionando ? L"The library is empty" : vazia, ATGFONT_CENTER_X);
-            Rodape(soltos ? GLYPH_B_BUTTON L" Back"
+            if (hub) Hubs();
+            Texto(640.0f, 320.0f, M_TEXTO, 1.3f, (adicionando || todos) ? L"The library is empty" : vazia, ATGFONT_CENTER_X);
+            Rodape(hub ? GLYPH_B_BUTTON L" Back"
                  : adicionando ? GLYPH_B_BUTTON L" Cancel"
                  : colecoes::Composta(g_atual) ? GLYPH_B_BUTTON L" Back     " GLYPH_START_BUTTON L" Options"
                  : GLYPH_B_BUTTON L" Back     " GLYPH_X_BUTTON L" Add games");
@@ -1888,10 +1905,10 @@ namespace
         Grades();
 
         g_fonte.Begin();
-        if (soltos) Hubs();
+        if (hub) Hubs();
         // O "show me" do My Games: a aba que filtra, no alto à esquerda. Só quando filtra:
         // no All, que é o padrão, não diz nada. Ao adicionar a aba não filtra.
-        if (!soltos && !adicionando && g_aba != biblioteca::ABA_AUTOMATICA)
+        if (!hub && !adicionando && g_aba != biblioteca::ABA_AUTOMATICA)
         {
             WCHAR aba[64];
             wcsncpy(aba, NomeDaAba(g_aba), 63); aba[63] = L'\0';
@@ -1908,7 +1925,7 @@ namespace
         else
         {
             swprintf_s(texto, 256, L"%d of %d", g_iJogo + 1, total);
-            if (soltos) TituloDaTela(L"", texto);
+            if (hub) TituloDaTela(L"", texto);
             else { Larga(g_atual->nome, titulo, 256); TituloDaTela(titulo, texto); }
             // Sem "Add games" numa composta: o jogo está ali por causa de uma origem. Sem
             // "Details" no jogo que não tem nada para a faixa mostrar.
@@ -1916,7 +1933,7 @@ namespace
             wcscpy(botoes, GLYPH_A_BUTTON L" Play     ");
             if (g_iJogo < total && TemDetalhes(L[g_iJogo])) wcscat(botoes, GLYPH_Y_BUTTON L" Details     ");
             wcscat(botoes, GLYPH_B_BUTTON L" Back     ");
-            wcscat(botoes, soltos ? GLYPH_X_BUTTON L" Add to collections"
+            wcscat(botoes, hub ? GLYPH_X_BUTTON L" Manage collections"
                          : colecoes::Composta(g_atual) ? GLYPH_START_BUTTON L" Options"
                          : GLYPH_X_BUTTON L" Add games     " GLYPH_START_BUTTON L" Options");
             Rodape(botoes);
@@ -2328,8 +2345,7 @@ namespace
         d->Clear(0, NULL, D3DCLEAR_TARGET, D3DCOLOR_XRGB(80, 78, 84), 1.0f, 0);
 
         const int telaAgora = g_detalhe ? TELA_DE_DETALHES : (int)g_tela;
-        const bool trocaDeHub = (telaAgora == TELA_SOLTOS && g_ultimaTela == TELA_COLECOES) ||
-                                (telaAgora == TELA_COLECOES && g_ultimaTela == TELA_SOLTOS);
+        const bool trocaDeHub = TelaDeHub(telaAgora) && TelaDeHub(g_ultimaTela) && telaAgora != g_ultimaTela;
         const bool semFade = trocaDeHub || telaAgora == TELA_DE_DETALHES || g_ultimaTela == TELA_DE_DETALHES;
         const bool mudou = g_ultimaTela != -1 &&
                            ((telaAgora != g_ultimaTela && !semFade) || g_menuAberto != g_ultimoMenu);
@@ -2517,12 +2533,12 @@ namespace
         // O Soltos é uma TELA alcançada por uma aba: entrar nele troca a grade de
         // coleções pela de capas, e sair dele devolve. O foco da grade de jogos zera
         // junto, senão o item em foco seria o de uma lista que já não existe.
-        if (g_aba == ABA_SOLTOS)
+        if (g_aba == ABA_SOLTOS || g_aba == ABA_JOGOS)
         {
-            g_tela = TELA_SOLTOS;
+            g_tela = (g_aba == ABA_SOLTOS) ? TELA_SOLTOS : TELA_TODOS;
             g_iJogo = 0; g_primeiraLinha = 0;
         }
-        else if (g_tela == TELA_SOLTOS)
+        else if (g_tela == TELA_SOLTOS || g_tela == TELA_TODOS)
         {
             g_tela = TELA_COLECOES;
         }
@@ -2536,7 +2552,9 @@ namespace
         g_emVoo.clear();
     }
 
-    // Arquivar: escolher em QUE coleções este jogo entra. Uma tela, não um modal --
+    // Gerenciar as coleções do jogo (X no Unsorted e no All games): a grade de coleções
+    // abre com as do jogo já marcadas; marcar põe, desmarcar tira, Start grava, B desfaz.
+    // Uma tela, não um modal --
     // é o mesmo gesto de escolher origens, com o mesmo vocabulário (anel na marcada,
     // véu na outra, Start conclui), e um modal de lista não mostraria a colagem nem
     // a contagem de cada coleção.
@@ -2557,6 +2575,11 @@ namespace
         som::Tocar(som::SOM_MENU);
         g_arquivando = L[g_iJogo];
         g_escolhidas.clear();
+        std::vector<colecoes::Colecao *> todas = colecoes::Ordenadas();
+        for (size_t i = 0; i < todas.size(); i++)
+            if (!colecoes::Composta(todas[i]) && colecoes::Tem(todas[i], g_arquivando->titleId))
+                g_escolhidas.push_back(todas[i]->id);
+        g_telaDoArquivar = g_tela;
         g_tela = TELA_ARQUIVAR;
         g_iCol = 0; g_primeiraLinhaCol = 0;
         carregador::DescartarPendentes();
@@ -2565,32 +2588,38 @@ namespace
 
     void FecharArquivar(bool gravar)
     {
-        if (gravar && g_arquivando != NULL && !g_escolhidas.empty())
+        if (gravar && g_arquivando != NULL)
         {
+            // O conjunto inteiro: entra onde está marcado e sai de onde foi desmarcado.
+            // Por TitleId, então os outros discos do mesmo jogo entram e saem junto.
             const unsigned int titleId = g_arquivando->titleId;
-            for (size_t i = 0; i < g_escolhidas.size(); i++)
+            int poe = 0, tira = 0;
+            std::vector<colecoes::Colecao *> todas = colecoes::Ordenadas();
+            for (size_t i = 0; i < todas.size(); i++)
             {
-                colecoes::Colecao *c = colecoes::PorId(g_escolhidas[i]);
-                // Alternar e não um push: se o jogo já estivesse lá, push duplicaria
-                // o TitleId. Aqui ele nunca está -- é um solto --, mas quem garante
-                // isso é a lista, não esta função.
-                if (c != NULL && !colecoes::Tem(c, titleId))
-                    colecoes::Alternar(c, titleId);
+                colecoes::Colecao *c = todas[i];
+                if (colecoes::Composta(c)) continue;
+                const bool quer = ColecaoEscolhida(c->id), tem = colecoes::Tem(c, titleId);
+                // Alternar nos dois sentidos (o Remover grava a cada chamada).
+                if (quer != tem) { colecoes::Alternar(c, titleId); if (quer) poe++; else tira++; }
             }
-            colecoes::Gravar();
-            diario::Escrever("arquivado '%s' em %d colecoes",
-                             g_arquivando->nome.c_str(), (int)g_escolhidas.size());
+            if (poe || tira)
+            {
+                colecoes::Gravar();
+                diario::Escrever("colecoes de '%s': +%d -%d", g_arquivando->nome.c_str(), poe, tira);
+            }
         }
 
         g_arquivando = NULL;
         g_escolhidas.clear();
-        g_tela = TELA_SOLTOS;
+        g_tela = g_telaDoArquivar;
         g_iCol = 0; g_primeiraLinhaCol = 0;
         carregador::DescartarPendentes();
         g_emVoo.clear();
 
-        // O jogo arquivado SAIU da lista; o foco segue o que ficou no lugar dele. Se
-        // era o último, o ClampFoco devolve para Todos no quadro seguinte.
+        // No Unsorted o jogo arquivado SAIU da lista; o foco segue o que ficou no lugar
+        // dele. Se era o último, o ClampFoco devolve para Collections no quadro seguinte.
+        // No All games a lista não muda.
         int n = (int)ListaAtual().size();
         if (g_iJogo >= n) g_iJogo = n - 1;
         if (g_iJogo < 0)  g_iJogo = 0;
@@ -3106,9 +3135,9 @@ namespace
             return;
 
         som::Tocar(som::SOM_VOLTA);
-        if (g_tela == TELA_SOLTOS)
+        if (g_tela == TELA_SOLTOS || g_tela == TELA_TODOS)
         {
-            // Volta para o Todos, que é de onde se veio, deslizando como no RB.
+            // Volta para o Collections, à direita dos dois, deslizando como no RB.
             ComecarTrocaDeHub(FotoDoEstado(), 1);
             g_aba = biblioteca::ABA_AUTOMATICA;
             g_tela = TELA_COLECOES;
@@ -3509,7 +3538,7 @@ void __cdecl main()
                 else if (novos & XINPUT_GAMEPAD_BACK)  AbrirMenuExportar();
             }
         }
-        else if (g_tela == TELA_SOLTOS)
+        else if (g_tela == TELA_SOLTOS || g_tela == TELA_TODOS)
         {
             // LB/RB continuam sendo a BARRA, não o salto por letra: a barra está na
             // tela dizendo o que eles fazem, e contrariá-la seria pior que perder o

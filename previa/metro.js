@@ -235,7 +235,7 @@ telaColecoes = function(){
 
   if (!L.length){
     texto(!escolhendo ? 'No collections yet'
-        : arquivando ? 'No collections to add it to'
+        : arquivando ? 'No collections to put it in'
         : editandoComposta.tipo === 'uniao' ? 'No game collections to combine'
         :                                     'No collections to intersect',
           640, 320, COR_TEXTO, 1.3, 'center');
@@ -251,7 +251,7 @@ telaColecoes = function(){
     tituloDaTela('', `${iCol+1} of ${L.length}`);
   } else if (arquivando){
     const q = escolhidas.length;
-    tituloDaTela('add to collections', `${alvo ? cortar(alvo.nome, 400, 0.8) : ''} · ${q} ${q === 1 ? 'collection' : 'collections'}`);
+    tituloDaTela('manage collections', `${alvo ? cortar(alvo.nome, 400, 0.8) : ''} · ${q} ${q === 1 ? 'collection' : 'collections'}`);
   } else {
     tituloDaTela('choose collections', `${origens.length} chosen · ${contaRascunho()} games`);
   }
@@ -290,8 +290,9 @@ telaJogos = function(){
   const L = lista(), total = L.length;
   pintarFundo(ctx);
   const escolhendo = tela === 'adicionar';
-  const naSoltos = tela === 'soltos';
-  if (naSoltos) desenharAbas();
+  const naSoltos = tela === 'soltos', naTodos = tela === 'todos';
+  const hub = naSoltos || naTodos;          // telas da barra: hubs no alto, B volta
+  if (hub) desenharAbas();
 
   if (!total){
     let vazia = 'No games in this collection';
@@ -301,20 +302,20 @@ telaJogos = function(){
     }
     if (!escolhendo && aba !== 0) vazia = `No ${nomeAba(aba)} games in this collection`;
     if (naSoltos) vazia = 'No games outside your collections';
-    texto(escolhendo ? 'The library is empty' : vazia, 640, 320, COR_TEXTO, 1.3, 'center');
-    rodape(naSoltos ? [['B','Back']] : escolhendo ? [['B','Cancel']]
+    texto((escolhendo || naTodos) ? 'The library is empty' : vazia, 640, 320, COR_TEXTO, 1.3, 'center');
+    rodape(hub ? [['B','Back']] : escolhendo ? [['B','Cancel']]
          : composta(atual) ? [['B','Back'],['START','Options']] : [['B','Back'],['X','Add games']], '');
     return;
   }
 
   // "show me / all games" do My Games: a aba que filtra, no alto à esquerda.
   // Só quando filtra: no Todos, que é o padrão, não diz nada (pedido de 18/11).
-  if (!naSoltos && aba !== 0){
+  if (!hub && aba !== 0){
     texto('showing', MARGEM_X, 18, COR_APAGADO, 0.8);
     texto(nomeAba(aba).toLowerCase(), MARGEM_X, 38, COR_TEXTO, 1.0);
   }
   if (escolhendo) tituloDaTela('add games', `${selecao.length} of ${JOGOS.length} selected`);
-  else if (naSoltos) tituloDaTela('', `${iJogo+1} of ${total}`);
+  else if (hub) tituloDaTela('', `${iJogo+1} of ${total}`);
   else tituloDaTela(atual.nome, `${iJogo+1} of ${total}`);
 
   desenharGrades(() => gradeJogos(escolhendo));
@@ -322,7 +323,7 @@ telaJogos = function(){
   if (escolhendo) rodape([['A','Select'],['B','Cancel'],['START','Done']], '');
   else {
     const det = temDetalhes(lista()[iJogo]) ? [['Y','Details']] : [];
-    if (naSoltos) rodape([['A','Play'], ...det, ['B','Back'],['X','Add to collections']], '');
+    if (hub) rodape([['A','Play'], ...det, ['B','Back'],['X','Manage collections']], '');
     else if (composta(atual)) rodape([['A','Play'], ...det, ['B','Back'],['START','Options']], '');
     else rodape([['A','Play'], ...det, ['B','Back'],['X','Add games'],['START','Options']], '');
   }
@@ -499,6 +500,8 @@ irParaAba = function(id){
     hubDir = para > de ? 1 : -1; hubT0 = agoraMs(); estadoAntes = foto;
   }
 };
+// As telas que a barra alcança; entre elas a troca desliza, sem esmaecer.
+const telaDeHub = t => t === 'colecoes' || t === 'soltos' || t === 'todos';
 const emTrocaDeHub = () => agoraMs() - hubT0 < ANIM.durHub && estadoAntes;
 function deslocamentoDoHub(){
   return hubDir * 1280 * (1 - desacelera(agoraMs() - hubT0, ANIM.durHub));
@@ -509,7 +512,7 @@ function comDeslocamento(dx, f){
   try { f(); } finally { ctx.restore(); }
 }
 function desenharGrades(gradeNova){
-  if (!emTrocaDeHub() || (tela !== 'colecoes' && tela !== 'soltos')) return gradeNova();
+  if (!emTrocaDeHub() || !telaDeHub(tela)) return gradeNova();
   const dx = Math.round(deslocamentoDoHub());
   comDeslocamento(dx, gradeNova);
   // A anterior, um passo de página atrás.
@@ -518,7 +521,7 @@ function desenharGrades(gradeNova){
   ({ tela, aba, iCol, primeiraLinhaCol, iJogo, primeiraLinha } = estadoAntes);
   ESTATICO = true;
   try {
-    comDeslocamento(dx - hubDir * 1280, () => tela === 'soltos' ? gradeJogos(false) : gradeColecoes(false));
+    comDeslocamento(dx - hubDir * 1280, () => tela === 'colecoes' ? gradeColecoes(false) : gradeJogos(false));
   } finally {
     ({ tela, aba, iCol, primeiraLinhaCol, iJogo, primeiraLinha } = agora);
     ESTATICO = false;
@@ -531,9 +534,9 @@ const antes = document.createElement('canvas'); antes.width = 1280; antes.height
 let fadeT0 = -1e9, ultimaTela = null, ultimoMenu = null;
 const desenharSemAnim = desenhar;
 desenhar = function(){
-  // Coleções <-> Soltos é troca de HUB (desliza), não de tela: sem esmaecimento.
+  // Entre Collections, All games e Unsorted é troca de HUB (desliza), não de tela.
   // Os detalhes também não: eles têm a animação própria, a faixa subindo.
-  const trocaDeHub = (tela === 'soltos' && ultimaTela === 'colecoes') || (tela === 'colecoes' && ultimaTela === 'soltos');
+  const trocaDeHub = telaDeHub(tela) && telaDeHub(ultimaTela) && tela !== ultimaTela;
   const semFade = trocaDeHub || tela === 'detalhes' || ultimaTela === 'detalhes';
   const mudou = (ultimaTela !== null) && ((tela !== ultimaTela && !semFade) || !!menu !== ultimoMenu);
   if (mudou){ antes.getContext('2d').drawImage(cv, 0, 0); fadeT0 = agoraMs(); }
@@ -713,7 +716,7 @@ document.addEventListener('keydown', e => {
     e.stopImmediatePropagation(); e.preventDefault();
     return;
   }
-  if ((k === 'y' || k === 'Y') && (tela === 'jogos' || tela === 'soltos')){
+  if ((k === 'y' || k === 'Y') && (tela === 'jogos' || tela === 'soltos' || tela === 'todos')){
     const L = lista();
     if (!L[iJogo] || !temDetalhes(L[iJogo])) return;
     jogoDetalhe = L[iJogo]; telaAntesDetalhes = tela; tela = 'detalhes';

@@ -1,6 +1,6 @@
 # Todas as telas do app, para conferir o desenho. Formato em app/src/roteiro.h.
 # Só abre, fotografa e cancela: nenhum passo confirma nada que grave (o fotos-console.py
-# confere que o colecoes.txt saiu igual). Abas da barra: Soltos, Todos, categorias.
+# confere que o colecoes.txt saiu igual). Abas da barra: Unsorted, All games, Collections, categorias.
 #
 # Supõe a grade de coleções de hoje: a 1a é composta (tem "Escolher coleções") e a 2a é
 # manual (tem menu de jogo e tela de adicionar). Composta não tem nenhum dos dois.
@@ -99,15 +99,32 @@ foto 11-aba-categoria-2
 aperta LB 2
 espera 600
 
-# soltos (a aba antes do Todos) e o arquivar de um jogo
+# all games (a aba à esquerda do Collections) e o manage collections de um jogo, que abre
+# com as coleções dele já marcadas; B cancela sem gravar
 aperta LB
 espera 500
 espera capas 15000
 espera 800
-foto 12-soltos
+foto 12-todos-os-jogos
+aperta DIREITA 2
+espera 600
 aperta X
 espera 800
-foto 13-arquivar
+espera capas 15000
+espera 600
+foto 13-gerenciar
+aperta B
+espera 600
+
+# soltos (a primeira aba) e o mesmo manage collections, sem nada marcado
+aperta LB
+espera 500
+espera capas 15000
+espera 800
+foto 14-soltos
+aperta X
+espera 800
+foto 15-arquivar
 aperta B
 espera 600
 

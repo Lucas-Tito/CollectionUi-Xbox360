@@ -59,7 +59,7 @@ Known stand-ins:
 | arrows | d-pad | move |
 | `Enter` | A | open a collection, play, or mark |
 | `Esc` / `B` | B | back |
-| `X` | X | new collection; add games or add to collections |
+| `X` | X | new collection; add games; manage collections |
 | `Y` | Y | game details |
 | `M` | Start | options menu |
 | `Backspace` | Back | export to Xbox Vault |

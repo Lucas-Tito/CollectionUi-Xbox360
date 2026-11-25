@@ -18,8 +18,9 @@ tiles, cover cards and a details panel that slides up from the bottom.
 - **Category tabs** (LB/RB) from FreeStyle's own categories: XBLA, Xbox 360, Xbox OG, Homebrew,
   Emulators. A tab narrows what every collection shows, without changing what the collection
   holds.
-- **Unsorted.** The first tab lists the games that aren't in any collection yet. There, X files a
-  game into several collections at once.
+- **All games.** A tab with the whole library, browsed like any collection. X opens Manage
+  collections: the game's collections come up marked, and you add or remove it from several at once.
+- **Unsorted.** The first tab lists the games that aren't in any collection yet, with the same X.
 - **Game details** (Y). Couch co-op from Co-Optimus, release year, developer, publisher,
   Metacritic, How Long to Beat and a description, when that data is available.
 - **Launches** retail, XBLA and arcade games, homebrew and emulator ROMs.
@@ -79,14 +80,15 @@ To generate `fichas.txt`:
 | B | back |
 | LB / RB, or hold up/down | jump to the next or previous letter |
 
-**Unsorted**
+**All games and Unsorted**
 
 | button | action |
 |---|---|
 | A | play |
 | Y | details |
-| X | add to collections |
+| X | manage collections (A marks or unmarks, Start saves, B cancels) |
 | B | back to the collections screen |
+| LB / RB | change tab |
 
 ## Building from source
 

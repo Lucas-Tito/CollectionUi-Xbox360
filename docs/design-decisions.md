@@ -139,9 +139,18 @@ The only destructive action. The confirmation opens with Cancel focused.
 ### D146 — "Unsorted" and archiving
 The leftmost tab lists games in no manual collection (213 of 439 items on the development console).
 Composites do not count. Covered TitleIds are sorted once per frame and binary-searched. It is a
-screen, not a filter: cover grid, B returns to All, LB/RB stay on the tab bar. X opens the archive
-screen (manual collections only; A marks, Start confirms). An archived game leaves the list at once
-and the tab disappears when empty.
+screen, not a filter: cover grid, B returns to Collections, LB/RB stay on the tab bar. X opens
+Manage collections (D150). A filed game leaves the list at once and the tab disappears when empty.
+
+### D150 — "All games" and Manage collections
+A tab between Unsorted and Collections (the old "All", renamed) shows the whole library as one big
+collection: A plays, Y opens details, holding down jumps by letter, LB/RB switch tabs, B returns to
+Collections. It always exists, so the tab bar always shows. The app still opens on Collections.
+X opens Manage collections on Unsorted and All games alike. It is the old archive screen, now opened
+with the game's manual collections already marked: A marks or unmarks, Start saves the whole set
+(adds and removes by TitleId, so every disc goes together), B cancels. Rejected: a Metro list dialog
+with checkboxes (it showed unions and intersections too, but looked out of place); showing
+membership on the grid or in the details panel. Steam's "Manage" dialog was the model.
 
 ## Launching
 
@@ -269,7 +278,7 @@ focused. The modal's original visual design was replaced by the Metro dialog (D1
 ## UI and visual design
 
 ### D148 — All on-screen text is English
-Tabs: Unsorted, All, XBLA, Xbox 360, Xbox OG, Homebrew, Emulators, Other. Types: Manual collection,
+Tabs: Unsorted, All games, Collections, XBLA, Xbox 360, Xbox OG, Homebrew, Emulators, Other. Types: Manual collection,
 Union, Intersection. Footer: Play, Back, Select, Done, Options, Export. The log, the comment headers
 of `colecoes.txt`/`vault.txt` and the code are unchanged; collection names are never translated.
 
@@ -296,10 +305,10 @@ atlas's black shadow via a second pixel shader (`ATG::g_fonteSemSombra`), except
 A tab narrows the universe being asked about; it never changes a collection's contents, so
 `colecoes.cpp` knows nothing about tabs. A tab exists only if some collection has a game in it, and
 collections with nothing in the tab are hidden, so no key leads to an empty screen; with one
-category there is no bar. Tabs do not apply while picking sources, archiving, adding games or on
-Unsorted (`AbaEmVigor()` decides, in one place). The tab lives only in memory: half the library
+category there are no category tabs. Tabs do not apply while picking sources, managing a game's
+collections, adding games, or on Unsorted and All games (`AbaEmVigor()` decides, in one place). The tab lives only in memory: half the library
 missing after a forgotten RB looks like a bug. Creating, editing, or marking a game outside the tab
-returns to All. A tab change is the only action of its frame (LB+A once opened the wrong collection).
+returns to Collections. A tab change is the only action of its frame (LB+A once opened the wrong collection).
 Screen indices go through `ListaDeColecoes()`, never `Ordenadas()` (delete once hit the wrong one).
 
 ### D20 / D22 / D23 / D24 / D76 / D77 — Grids

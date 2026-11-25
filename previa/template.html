@@ -228,7 +228,7 @@ const CARD = { r:16, giro:-30, larg:0.56, folga:0.14, alfa:0.60,
 // extrair.py foi escrito antes de ela importar. E um SUBSTITUTO que da o mesmo
 // resultado neste acervo, nao o desenho da coisa.
 const ABAS_FSD = [
-  { id:0, nome:'All'   },   // sempre existe; e a tela de hoje
+  { id:0, nome:'Collections' },   // sempre existe; e a tela de hoje
   { id:1, nome:'XBLA'    },
   { id:2, nome:'Xbox 360'},
   { id:3, nome:'Xbox OG' },
@@ -249,7 +249,10 @@ JOGOS.forEach(g => {
 // O Soltos não é categoria da FreeStyle: é a aba à esquerda do Todos com os jogos que
 // não estão em coleção nenhuma (fa59339). No C++ é ABA_SOLTOS e a TELA_SOLTOS.
 const ABA_SOLTOS = -1;
-const nomeAba = id => id === ABA_SOLTOS ? 'Unsorted'
+// O All games: a biblioteca inteira, à esquerda do Collections, sempre presente
+// (ABA_JOGOS e TELA_TODOS no C++). Também não é categoria.
+const ABA_TODOS = -2;
+const nomeAba = id => id === ABA_SOLTOS ? 'Unsorted' : id === ABA_TODOS ? 'All games'
                     : (ABAS_FSD.find(a => a.id === id) || ABAS_FSD[0]).nome;
 
 // O APP SEMPRE ABRE EM "TODOS". Esta variável mora na memória e em lugar nenhum
@@ -689,7 +692,7 @@ function abasPresentes(){
   // Com UMA categoria só, "Todos" e ela são a mesma lista, e a barra viraria dois
   // botões que fazem a mesma coisa. Um acervo inteiro de Xbox 360 fica com a tela
   // de hoje -- que é o que "a aba só aparece quando se aplica" quer dizer no limite.
-  const A = reais.length < 2 ? [ABAS_FSD[0]] : [ABAS_FSD[0]].concat(reais);
+  const A = [{ id: ABA_TODOS, nome: 'All games' }].concat(reais.length < 2 ? [ABAS_FSD[0]] : [ABAS_FSD[0]].concat(reais));
   // O Soltos entra À ESQUERDA do Todos enquanto houver o que arquivar, mesmo sem
   // categoria nenhuma: "Soltos" e "Todos" já são escolha de verdade.
   return soltos().length ? [{ id: ABA_SOLTOS, nome: 'Unsorted' }].concat(A) : A;
@@ -756,7 +759,7 @@ const contaRascunho = () =>
 // Ao ADICIONAR jogos a aba nao filtra: marcar o que a aba corrente mostra e
 // marcar as cegas -- o jogo entraria na colecao e sumiria da tela ao voltar para
 // Todos. O escolhedor mostra a biblioteca inteira, como hoje.
-const lista = () => tela === 'adicionar' ? porNome(JOGOS)
+const lista = () => (tela === 'adicionar' || tela === 'todos') ? porNome(JOGOS)
                    : tela === 'soltos' ? soltos()
                    : (atual ? jogosDe(atual) : []);
 
@@ -1349,8 +1352,10 @@ function desenhar(){
 // grade de coleções pela de capas, e sair dele devolve.
 function irParaAba(id){
   aba = id; iCol = 0; primeiraLinhaCol = 0;
-  if (id === ABA_SOLTOS){ tela = 'soltos'; iJogo = 0; primeiraLinha = 0; }
-  else if (tela === 'soltos') tela = 'colecoes';
+  if (id === ABA_SOLTOS || id === ABA_TODOS){
+    tela = id === ABA_SOLTOS ? 'soltos' : 'todos'; iJogo = 0; primeiraLinha = 0;
+  }
+  else if (tela === 'soltos' || tela === 'todos') tela = 'colecoes';
 }
 function trocarAba(d){
   const A = abasPresentes();
@@ -1362,24 +1367,36 @@ function trocarAba(d){
   irParaAba(A[j].id);
   return true;
 }
+// Manage collections (X no Unsorted e no All games): a grade de coleções abre com as do
+// jogo marcadas; marcar põe, desmarcar tira, Start grava o conjunto, B desfaz. Pelo
+// TitleId, como o C++: os outros discos do mesmo jogo entram e saem junto.
+let telaDoArquivar = 'soltos';
+const chaveJogo = g => g.tid ? 'T' + g.tid.toUpperCase() : 'I' + g.id;
+const irmaos = g => { const k = chaveJogo(g); return JOGOS.filter(x => chaveJogo(x) === k).map(x => x.id); };
+const estaEm = (c, g) => { const ids = irmaos(g); return c.ids.some(id => ids.indexOf(id) >= 0); };
 function abrirArquivar(){
-  const L = soltos();
+  const L = lista();
   if (!L.length || iJogo >= L.length) return;
-  alvo = L[iJogo]; escolhidas = [];
+  alvo = L[iJogo];
+  escolhidas = cols.filter(c => c.tipo === 'jogos' && estaEm(c, alvo)).map(c => c.id);
+  telaDoArquivar = tela;
   tela = 'arquivar'; iCol = 0; primeiraLinhaCol = 0;
 }
 function fecharArquivar(gravar){
-  if (gravar && alvo && escolhidas.length){
-    for (const id of escolhidas){
-      const c = porId(id);
-      if (c && c.ids.indexOf(alvo.id) < 0) c.ids.push(alvo.id);
+  if (gravar && alvo){
+    const ids = irmaos(alvo);
+    for (const c of cols) if (c.tipo === 'jogos'){
+      const quer = escolhidas.indexOf(c.id) >= 0, tem = estaEm(c, alvo);
+      if (quer && !tem) c.ids.push(alvo.id);
+      if (!quer && tem) c.ids = c.ids.filter(id => ids.indexOf(id) < 0);
     }
     salvar();
   }
   alvo = null; escolhidas = null;
-  tela = 'soltos'; iCol = 0; primeiraLinhaCol = 0;
-  const n = soltos().length;
+  tela = telaDoArquivar; iCol = 0; primeiraLinhaCol = 0;
+  const n = lista().length;
   iJogo = Math.max(0, Math.min(iJogo, n - 1));
+  if (((iJogo / COLUNAS)|0) < primeiraLinha) primeiraLinha = (iJogo / COLUNAS)|0;
   clampAba();
 }
 
@@ -1527,7 +1544,7 @@ document.addEventListener('keydown', e => {
     else if (k === 'Backspace') { if (!escolhendo) abrirMenuExportar(); e.preventDefault(); return; }
     else return;
     desenhar(); e.preventDefault();
-  } else if (tela === 'soltos'){
+  } else if (tela === 'soltos' || tela === 'todos'){
     // LB/RB continuam sendo a BARRA, não o salto por letra: a barra está na tela
     // dizendo o que eles fazem. O salto continua no segurar ↓ (C++, TELA_SOLTOS).
     if (k === 'ArrowRight') moverJogo(1);
@@ -1537,7 +1554,7 @@ document.addEventListener('keydown', e => {
     else if (k === 'q' || k === 'Q' || k === 'e' || k === 'E'){
       if (trocarAba((k === 'q' || k === 'Q') ? -1 : 1)) desenhar();
     }
-    else if (k === 'Escape' || k === 'b' || k === 'B'){ irParaAba(0); desenhar(); }   // volta para o Todos
+    else if (k === 'Escape' || k === 'b' || k === 'B'){ irParaAba(0); desenhar(); }   // volta para o Collections
     else if (k === 'x' || k === 'X'){ abrirArquivar(); desenhar(); }
     else return;
     e.preventDefault();
