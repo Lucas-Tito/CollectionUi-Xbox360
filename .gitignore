@@ -7,3 +7,6 @@ backups/
 # Fotos do console e o que mais nao se versiona (tem capa de jogo)
 /local/
 __pycache__/
+
+# Worktrees de frentes paralelas
+/.worktrees/
